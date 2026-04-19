@@ -1,0 +1,130 @@
+/* Chat Page - Three Panel Layout */
+.chat-page {
+  height: 100vh;
+  background: linear-gradient(180deg, #0a0a0b 0%, #121220 100%);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Three Panel Layout */
+.chat-layout {
+  flex: 1;
+  display: flex;
+  overflow: hidden;
+}
+
+/* Center Chat Area */
+.chat-center {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--bg-900);
+}
+
+.chat-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Typing Indicator Bar */
+.typing-indicator-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-5);
+  background: var(--bg-800);
+  border-top: 1px solid var(--bg-700);
+  border-bottom: 1px solid var(--bg-700);
+}
+
+.typing-dots {
+  display: flex;
+  gap: 4px;
+}
+
+.typing-dots span {
+  width: 6px;
+  height: 6px;
+  background: var(--blue-from);
+  border-radius: var(--radius-full);
+  animation: typingDot 1.4s ease-in-out infinite;
+}
+
+.typing-dots span:nth-child(1) {
+  animation-delay: 0s;
+}
+
+.typing-dots span:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.typing-dots span:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes typingDot {
+  0%, 60%, 100% {
+    transform: scale(1);
+    opacity: 0.5;
+  }
+  30% {
+    transform: scale(1.5);
+    opacity: 1;
+  }
+}
+
+.typing-text {
+  font-size: var(--text-body-sm);
+  color: var(--text-400);
+  font-style: italic;
+}
+
+/* Connection Footer */
+.connection-footer {
+  padding: var(--space-3) var(--space-5);
+  background: var(--bg-800);
+  border-top: 1px solid var(--bg-700);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.connection-status {
+  font-size: var(--text-caption);
+  color: var(--text-400);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Responsive Layout */
+@media (max-width: 1024px) {
+  .chat-layout {
+    /* Members panel will be hidden via its own media query */
+  }
+}
+
+@media (max-width: 768px) {
+  .chat-layout {
+    /* Sidebar will be hidden via its own media query */
+  }
+  
+  .typing-indicator-bar {
+    padding: var(--space-3) var(--space-4);
+  }
+  
+  .connection-footer {
+    padding: var(--space-2) var(--space-4);
+  }
+}
+
+/* Legacy styles for backwards compatibility */
+.chat-container {
+  display: flex;
+  height: 100%;
+}

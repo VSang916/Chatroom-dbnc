@@ -1,0 +1,5 @@
+ssh_user     = "your_ssh_user"
+ssh_password = "your_ssh_password"
+k3s_token    = "k3s-demo-token-12345"
+master_ip    = "192.168.x.x"
+worker_ips   = ["192.168.x.y", "192.168.x.z"]

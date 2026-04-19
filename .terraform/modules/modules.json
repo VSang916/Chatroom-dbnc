@@ -1,0 +1,1 @@
+{"Modules":[{"Key":"","Source":"","Dir":"."},{"Key":"citus","Source":"./modules/citus","Dir":"modules/citus"},{"Key":"cnpg","Source":"./modules/cnpg","Dir":"modules/cnpg"},{"Key":"k3s","Source":"./modules/k3s","Dir":"modules/k3s"},{"Key":"pgadmin","Source":"./modules/pgadmin","Dir":"modules/pgadmin"}]}

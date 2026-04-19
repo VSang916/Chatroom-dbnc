@@ -1,0 +1,547 @@
+/* Landing/Join Page - Enhanced Spaces Design */
+.join-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(180deg, #0a0a0b 0%, #121220 100%);
+  padding: var(--space-5);
+}
+
+/* Animated Background with Grid Pattern */
+.join-background {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  overflow: hidden;
+  z-index: 0;
+}
+
+.animated-grid {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-image: 
+    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 50px 50px;
+  animation: gridPan 20s linear infinite;
+}
+
+@keyframes gridPan {
+  0% {
+    transform: translate(0, 0);
+  }
+  100% {
+    transform: translate(50px, 50px);
+  }
+}
+
+/* Floating Orbs with Glassmorphism */
+.gradient-orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.15;
+  animation: float 20s ease-in-out infinite;
+  transition: transform 0.3s ease-out;
+}
+
+.gradient-orb-1 {
+  width: 500px;
+  height: 500px;
+  background: var(--blue-from);
+  top: -100px;
+  left: -100px;
+  animation-delay: 0s;
+}
+
+.gradient-orb-2 {
+  width: 400px;
+  height: 400px;
+  background: var(--purple-from);
+  bottom: -100px;
+  right: -100px;
+  animation-delay: 7s;
+}
+
+.gradient-orb-3 {
+  width: 350px;
+  height: 350px;
+  background: var(--cyan-from);
+  top: 50%;
+  right: -100px;
+  animation-delay: 14s;
+}
+
+@keyframes float {
+  0%, 100% {
+    transform: translate(0, 0);
+  }
+  33% {
+    transform: translate(30px, -30px);
+  }
+  66% {
+    transform: translate(-20px, 20px);
+  }
+}
+
+/* Main Container */
+.join-container {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 480px;
+}
+
+/* Stagger Animation */
+.stagger-item {
+  animation: staggerFadeIn 0.6s ease-out both;
+}
+
+.stagger-item:nth-child(1) {
+  animation-delay: 0s;
+}
+
+.stagger-item:nth-child(2) {
+  animation-delay: 0.1s;
+}
+
+.stagger-item:nth-child(3) {
+  animation-delay: 0.2s;
+}
+
+@keyframes staggerFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Brand Header */
+.join-header {
+  text-align: center;
+  margin-bottom: var(--space-6);
+}
+
+.brand-logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.logo-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-xl);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--shadow-lg);
+}
+
+/* Pulse Animation for Logo */
+.pulse-animation {
+  animation: pulse 3s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% {
+    transform: scale(1.0);
+  }
+  50% {
+    transform: scale(1.02);
+  }
+}
+
+.brand-name {
+  font-size: var(--text-display);
+  line-height: var(--text-display-lh);
+  letter-spacing: 0.05em;
+  font-weight: 800;
+  background: linear-gradient(135deg, var(--text-100) 0%, var(--text-200) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.brand-tagline {
+  font-size: var(--text-body);
+  color: var(--text-300);
+}
+
+/* Authentication Buttons */
+.auth-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-bottom: var(--space-6);
+}
+
+.auth-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  font-size: var(--text-body);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  border: none;
+  font-family: var(--font-ui);
+  transition: all var(--transition-base);
+  box-shadow: var(--shadow-md);
+}
+
+.auth-button:hover {
+  transform: scale(1.02);
+  box-shadow: var(--shadow-lg);
+}
+
+.auth-button:active {
+  transform: scale(0.98);
+}
+
+.auth-button-primary {
+  background: linear-gradient(135deg, var(--blue-from) 0%, var(--blue-to) 100%);
+  color: var(--text-100);
+}
+
+.auth-button-google {
+  background: var(--bg-800);
+  color: var(--text-100);
+  border: 2px solid var(--bg-600);
+}
+
+.auth-button-guest {
+  background: var(--bg-700);
+  color: var(--text-200);
+  border: 2px solid var(--bg-600);
+}
+
+.auth-button-browse {
+  background: transparent;
+  color: var(--text-300);
+  border: 2px solid var(--bg-600);
+}
+
+.auth-button-google:hover,
+.auth-button-guest:hover {
+  background: var(--bg-600);
+  border-color: var(--bg-500);
+  color: var(--text-100);
+}
+
+.auth-button-browse:hover {
+  background: var(--bg-700);
+  border-color: var(--bg-500);
+  color: var(--text-200);
+}
+
+/* Trust Badges */
+.trust-badges {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-5);
+  background: var(--bg-800);
+  backdrop-filter: blur(20px);
+  border: 1px solid var(--bg-700);
+  border-radius: var(--radius-xl);
+}
+
+.badge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+
+.badge-icon {
+  font-size: 24px;
+}
+
+.badge-text {
+  font-size: var(--text-body-sm);
+  color: var(--text-300);
+  font-weight: 500;
+  text-align: center;
+}
+
+/* Guest Modal */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.7);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: var(--space-5);
+  animation: fadeInOverlay 0.2s ease-out;
+}
+
+@keyframes fadeInOverlay {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.modal-content {
+  position: relative;
+  background: var(--bg-800);
+  backdrop-filter: blur(40px);
+  border: 1px solid var(--bg-700);
+  border-radius: var(--radius-xl);
+  padding: var(--space-6);
+  width: 100%;
+  max-width: 480px;
+  box-shadow: var(--shadow-xl);
+  animation: modalScale 0.2s ease-out;
+}
+
+@keyframes modalScale {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.modal-close {
+  position: absolute;
+  top: var(--space-4);
+  right: var(--space-4);
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  color: var(--text-400);
+  font-size: 24px;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  border-radius: var(--radius-md);
+}
+
+.modal-close:hover {
+  background: var(--bg-700);
+  color: var(--text-200);
+}
+
+.modal-title {
+  font-size: var(--text-h2);
+  line-height: var(--text-h2-lh);
+  font-weight: 700;
+  color: var(--text-100);
+  margin-bottom: var(--space-5);
+}
+
+.modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.form-input {
+  width: 100%;
+  padding: var(--space-4);
+  background: var(--bg-700);
+  border: 2px solid var(--bg-600);
+  border-radius: var(--radius-md);
+  color: var(--text-100);
+  font-size: var(--text-body);
+  font-family: var(--font-ui);
+  transition: all var(--transition-base);
+}
+
+.form-input::placeholder {
+  color: var(--text-400);
+}
+
+.form-input:hover {
+  border-color: var(--bg-500);
+}
+
+.form-input:focus {
+  outline: none;
+  border-color: var(--blue-from);
+  background: var(--bg-600);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.form-input.error {
+  border-color: var(--error);
+}
+
+.validation-error {
+  font-size: var(--text-body-sm);
+  color: var(--error);
+}
+
+/* Emoji Picker */
+.emoji-picker {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: var(--space-2);
+}
+
+.emoji-option {
+  width: 100%;
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28px;
+  background: var(--bg-700);
+  border: 2px solid var(--bg-600);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.emoji-option:hover {
+  background: var(--bg-600);
+  border-color: var(--bg-500);
+  transform: scale(1.05);
+}
+
+.emoji-option.selected {
+  background: var(--blue-from);
+  border-color: var(--blue-to);
+  transform: scale(1.1);
+}
+
+.modal-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  font-size: var(--text-body);
+  font-weight: 600;
+  border: none;
+  cursor: pointer;
+  font-family: var(--font-ui);
+  transition: all var(--transition-base);
+}
+
+.modal-button.primary {
+  background: linear-gradient(135deg, var(--blue-from) 0%, var(--blue-to) 100%);
+  color: var(--text-100);
+  box-shadow: var(--shadow-md);
+}
+
+.modal-button.primary:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-lg);
+}
+
+.modal-button.primary:active {
+  transform: translateY(0);
+}
+
+.modal-button.primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.modal-info {
+  font-size: var(--text-body-sm);
+  color: var(--text-400);
+  text-align: center;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--bg-700);
+}
+
+/* Responsive Design */
+@media (max-width: 640px) {
+  .join-page {
+    padding: var(--space-4);
+  }
+
+  .brand-name {
+    font-size: var(--text-h1);
+    line-height: var(--text-h1-lh);
+  }
+
+  .brand-tagline {
+    font-size: var(--text-body-sm);
+  }
+
+  .gradient-orb {
+    filter: blur(60px);
+  }
+
+  .trust-badges {
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--space-2);
+    padding: var(--space-4);
+  }
+
+  .badge-text {
+    font-size: var(--text-caption);
+  }
+}
+
+@media (max-width: 480px) {
+  .brand-logo {
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .logo-icon {
+    width: 48px;
+    height: 48px;
+  }
+  
+  .logo-icon svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  .emoji-picker {
+    grid-template-columns: repeat(5, 1fr);
+    gap: var(--space-2);
+  }
+
+  .emoji-option {
+    font-size: 24px;
+  }
+}
