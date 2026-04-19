@@ -1,12 +1,12 @@
 const crypto = require("crypto");
-const { saveRoom, getRoom, getAllRooms, deleteRoom } = require("./storage");
+const Room = require("./database/models/Room");
+const { serializeRoom } = require("./serializers");
 
 const hashPassword = (password) => {
   return crypto.createHash("sha256").update(password).digest("hex");
 };
 
-const createRoom = ({ name, description, password, creator }) => {
-  // Validate inputs
+const createRoom = async ({ name, description, password, creator }) => {
   if (!name) {
     return { error: "Room name is required!" };
   }
@@ -21,66 +21,56 @@ const createRoom = ({ name, description, password, creator }) => {
     return { error: "Room name is too long! Maximum 30 characters." };
   }
 
-  // Check if room already exists
-  const existingRoom = getRoom(trimmedName);
+  const existingRoom = await Room.findByName(trimmedName);
   if (existingRoom) {
     return { error: "Room name already exists!" };
   }
 
-  // Create room
-  const room = {
+  const room = await Room.create({
     name: trimmedName,
     description: description || "",
     creator: creator || "anonymous",
-    createdAt: new Date().toISOString(),
     isPrivate: !!password,
     password: password ? hashPassword(password) : null,
-    memberCount: 0,
-  };
+  });
 
-  saveRoom(room);
-
-  // Return room without password
-  const { password: _, ...roomWithoutPassword } = room;
-  return { room: roomWithoutPassword };
+  return { room: serializeRoom(room) };
 };
 
-const joinRoom = ({ roomName, password }) => {
-  const room = getRoom(roomName);
+const joinRoom = async ({ roomName, password }) => {
+  const normalizedRoomName = roomName?.trim().toLowerCase();
+
+  if (!normalizedRoomName) {
+    return { error: "Room name is required!" };
+  }
+
+  const room = await Room.findByName(normalizedRoomName);
 
   if (!room) {
     return { error: "Room not found!" };
   }
 
-  // Check if room is private and password is required
-  if (room.isPrivate && room.password) {
+  if (room.is_private && room.password) {
     if (!password) {
       return { error: "Password required for this room!" };
     }
 
     const hashedPassword = hashPassword(password);
-    if (room.password !== hashedPassword) {
+    if ((room.password || "") !== hashedPassword) {
       return { error: "Incorrect password!" };
     }
   }
 
-  // Return room without password
-  const { password: _, ...roomWithoutPassword } = room;
-  return { room: roomWithoutPassword };
+  return { room: serializeRoom(room) };
 };
 
-const getRoomList = () => {
-  const rooms = getAllRooms();
-  // Remove passwords from response
-  return rooms.map(({ password, ...room }) => room);
+const getRoomList = async () => {
+  const rooms = await Room.findAll();
+  return rooms.map(serializeRoom);
 };
 
-const updateRoomMemberCount = (roomName, count) => {
-  const room = getRoom(roomName);
-  if (room) {
-    room.memberCount = count;
-    saveRoom(room);
-  }
+const updateRoomMemberCount = async (roomName, count) => {
+  return Room.updateMemberCount(roomName, count);
 };
 
 module.exports = {

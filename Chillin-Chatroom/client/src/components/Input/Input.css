@@ -263,6 +263,40 @@
   animation: slideUpFade 150ms ease-out;
 }
 
+.emoji-picker {
+  position: absolute;
+  right: 56px;
+  bottom: calc(100% + var(--space-2));
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--bg-700);
+  border: 1px solid var(--bg-600);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  z-index: 100;
+}
+
+.emoji-option-btn {
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  font-size: 20px;
+  transition: background var(--transition-fast), transform var(--transition-fast);
+}
+
+.emoji-option-btn:hover {
+  background: var(--bg-600);
+  transform: translateY(-1px);
+}
+
 @keyframes slideUpFade {
   from {
     opacity: 0;
@@ -372,6 +406,11 @@
 
   .attachment-menu {
     min-width: 180px;
+  }
+
+  .emoji-picker {
+    right: 48px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
   .attachment-option {

@@ -47,7 +47,7 @@ const Join = () => {
       return;
     }
     // Navigate to default room as guest
-    window.location.href = `/chat?name=${guestNickname}&room=lobby`;
+    window.location.href = `/chat?name=${encodeURIComponent(guestNickname)}&room=lobby`;
   };
 
   const orbTransform = (index) => {

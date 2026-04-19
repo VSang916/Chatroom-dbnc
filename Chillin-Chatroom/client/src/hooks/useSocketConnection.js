@@ -17,7 +17,7 @@ const INITIAL_RETRY_DELAY = 1000; // 1 second
 const MAX_RETRY_DELAY = 30000; // 30 seconds
 const MAX_RETRY_ATTEMPTS = 10;
 
-export const useSocketConnection = (endpoint, options = {}) => {
+export const useSocketConnection = (endpoint, options) => {
   const [connectionState, setConnectionState] = useState(ConnectionState.DISCONNECTED);
   const [error, setError] = useState(null);
   const [retryAttempt, setRetryAttempt] = useState(0);
@@ -25,6 +25,7 @@ export const useSocketConnection = (endpoint, options = {}) => {
   const socketRef = useRef(null);
   const retryTimeoutRef = useRef(null);
   const retryDelayRef = useRef(INITIAL_RETRY_DELAY);
+  const scheduleReconnectRef = useRef(() => {});
 
   // Calculate exponential backoff delay
   const getRetryDelay = useCallback((attempt) => {
@@ -42,10 +43,13 @@ export const useSocketConnection = (endpoint, options = {}) => {
     setConnectionState(ConnectionState.CONNECTING);
     setError(null);
 
+    const authToken = localStorage.getItem('authToken');
+
     const socket = io(endpoint, {
       reconnection: false, // We'll handle reconnection manually
       transports: ['websocket', 'polling'],
-      ...options,
+      query: authToken ? { token: authToken } : undefined,
+      ...(options || {}),
     });
 
     // Connection successful
@@ -64,7 +68,7 @@ export const useSocketConnection = (endpoint, options = {}) => {
       
       if (retryAttempt < MAX_RETRY_ATTEMPTS) {
         setConnectionState(ConnectionState.RECONNECTING);
-        scheduleReconnect();
+        scheduleReconnectRef.current();
       } else {
         setConnectionState(ConnectionState.FAILED);
         setError('Failed to connect after maximum retry attempts');
@@ -79,7 +83,7 @@ export const useSocketConnection = (endpoint, options = {}) => {
       // Only reconnect if disconnection was not intentional
       if (reason !== 'io client disconnect' && retryAttempt < MAX_RETRY_ATTEMPTS) {
         setConnectionState(ConnectionState.RECONNECTING);
-        scheduleReconnect();
+        scheduleReconnectRef.current();
       }
     });
 
@@ -107,6 +111,10 @@ export const useSocketConnection = (endpoint, options = {}) => {
       }
     }, delay);
   }, [retryAttempt, getRetryDelay, connect]);
+
+  useEffect(() => {
+    scheduleReconnectRef.current = scheduleReconnect;
+  }, [scheduleReconnect]);
 
   // Manual reconnect (reset retry count)
   const reconnect = useCallback(() => {

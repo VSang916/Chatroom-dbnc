@@ -1,6 +1,8 @@
 import React, { useState, useRef, useEffect } from "react";
 import "./Input.css";
 
+const EMOJI_OPTIONS = ["😀", "😂", "😍", "🤔", "👍", "🔥", "🎉", "❤️", "🚀", "👀", "🙌", "😎"];
+
 const Input = ({ 
   setMessage, 
   sendMessage, 
@@ -14,11 +16,14 @@ const Input = ({
 }) => {
   const [isFocused, setIsFocused] = useState(false);
   const [showAttachmentMenu, setShowAttachmentMenu] = useState(false);
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(null);
   const [uploadingFile, setUploadingFile] = useState(null);
+  const [currentFileAccept, setCurrentFileAccept] = useState("image/*,video/*,audio/*,.pdf,.doc,.docx,.txt");
   const inputRef = useRef(null);
   const fileInputRef = useRef(null);
   const attachmentMenuRef = useRef(null);
+  const emojiPickerRef = useRef(null);
 
   // Close attachment menu when clicking outside
   useEffect(() => {
@@ -26,16 +31,20 @@ const Input = ({
       if (attachmentMenuRef.current && !attachmentMenuRef.current.contains(event.target)) {
         setShowAttachmentMenu(false);
       }
+
+      if (emojiPickerRef.current && !emojiPickerRef.current.contains(event.target)) {
+        setShowEmojiPicker(false);
+      }
     };
 
-    if (showAttachmentMenu) {
+    if (showAttachmentMenu || showEmojiPicker) {
       document.addEventListener('mousedown', handleClickOutside);
     }
 
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
     };
-  }, [showAttachmentMenu]);
+  }, [showAttachmentMenu, showEmojiPicker]);
 
   const handleKeyPress = (event) => {
     if (event.key === "Enter" && !event.shiftKey) {
@@ -64,40 +73,78 @@ const Input = ({
     setShowAttachmentMenu(!showAttachmentMenu);
   };
 
-  const handleFileSelect = (type) => {
+  const handleFileSelect = (accept) => {
     setShowAttachmentMenu(false);
+    setCurrentFileAccept(accept || "image/*,video/*,audio/*,.pdf,.doc,.docx,.txt");
     fileInputRef.current?.click();
   };
 
-  const handleFileChange = (event) => {
+  const handleFileChange = async (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
 
     setUploadingFile(file);
     setUploadProgress(0);
 
-    // Simulate file upload progress
     const uploadInterval = setInterval(() => {
       setUploadProgress((prev) => {
-        if (prev >= 100) {
-          clearInterval(uploadInterval);
-          setTimeout(() => {
-            setUploadingFile(null);
-            setUploadProgress(null);
-            if (onFileUpload) {
-              onFileUpload(file);
-            }
-          }, 500);
-          return 100;
+        if (prev === null || prev >= 85) {
+          return prev;
         }
-        return prev + 10;
+
+        return prev + 15;
       });
     }, 200);
+
+    try {
+      if (onFileUpload) {
+        await onFileUpload(file);
+      }
+      setUploadProgress(100);
+    } catch (error) {
+      window.alert(error.message || "Failed to upload file");
+    } finally {
+      clearInterval(uploadInterval);
+      setTimeout(() => {
+        setUploadingFile(null);
+        setUploadProgress(null);
+        if (fileInputRef.current) {
+          fileInputRef.current.value = "";
+        }
+      }, 400);
+    }
   };
 
   const cancelUpload = () => {
     setUploadingFile(null);
     setUploadProgress(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
+
+  const insertEmoji = (emoji) => {
+    const input = inputRef.current;
+    const currentValue = message;
+
+    if (!input) {
+      setMessage(`${currentValue}${emoji}`);
+      setShowEmojiPicker(false);
+      return;
+    }
+
+    const start = input.selectionStart ?? currentValue.length;
+    const end = input.selectionEnd ?? currentValue.length;
+    const nextValue = `${currentValue.slice(0, start)}${emoji}${currentValue.slice(end)}`;
+
+    setMessage(nextValue);
+    setShowEmojiPicker(false);
+
+    requestAnimationFrame(() => {
+      input.focus();
+      const nextCursor = start + emoji.length;
+      input.setSelectionRange(nextCursor, nextCursor);
+    });
   };
 
   const attachmentOptions = [
@@ -118,18 +165,6 @@ const Input = ({
       label: 'Voice Message', 
       type: 'voice',
       accept: 'audio/*'
-    },
-    { 
-      icon: '📊', 
-      label: 'Poll', 
-      type: 'poll',
-      accept: null
-    },
-    { 
-      icon: '🔗', 
-      label: 'Link Preview', 
-      type: 'link',
-      accept: null
     }
   ];
 
@@ -213,7 +248,7 @@ const Input = ({
                   key={option.type}
                   type="button"
                   className="attachment-option"
-                  onClick={() => handleFileSelect(option.type)}
+                  onClick={() => handleFileSelect(option.accept)}
                   role="menuitem"
                   aria-label={option.label}
                 >
@@ -252,7 +287,7 @@ const Input = ({
           type="button" 
           className="input-action-btn" 
           title="Attach file"
-          onClick={() => fileInputRef.current?.click()}
+          onClick={() => handleFileSelect("image/*,video/*,audio/*,.pdf,.doc,.docx,.txt")}
           aria-label="Attach file"
         >
           <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
@@ -266,6 +301,10 @@ const Input = ({
           className="input-action-btn" 
           title="Add emoji"
           aria-label="Add emoji"
+          onClick={() => {
+            setShowAttachmentMenu(false);
+            setShowEmojiPicker((prev) => !prev);
+          }}
         >
           <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
             <circle cx="10" cy="10" r="8" stroke="currentColor" strokeWidth="2" fill="none"/>
@@ -274,6 +313,21 @@ const Input = ({
             <path d="M6 12C6 12 7.5 14 10 14C12.5 14 14 12 14 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
           </svg>
         </button>
+
+        {showEmojiPicker && (
+          <div className="emoji-picker" ref={emojiPickerRef}>
+            {EMOJI_OPTIONS.map((emoji) => (
+              <button
+                key={emoji}
+                type="button"
+                className="emoji-option-btn"
+                onClick={() => insertEmoji(emoji)}
+              >
+                {emoji}
+              </button>
+            ))}
+          </div>
+        )}
         
         <button 
           className={`send-button ${message.trim() ? 'send-button-active' : ''}`}
@@ -291,9 +345,9 @@ const Input = ({
         <input
           ref={fileInputRef}
           type="file"
-          style={{ display: 'none' }}
-          onChange={handleFileChange}
-          accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.txt"
+            style={{ display: 'none' }}
+            onChange={handleFileChange}
+            accept={currentFileAccept}
         />
       </form>
     </div>

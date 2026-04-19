@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useHistory } from "react-router-dom";
+import { API_BASE_URL } from "../../config";
 import "./Auth.css";
 
 const Auth = () => {
@@ -17,8 +18,8 @@ const Auth = () => {
     setLoading(true);
 
     const endpoint = isLogin
-      ? "http://localhost:5000/api/auth/login"
-      : "http://localhost:5000/api/auth/register";
+      ? `${API_BASE_URL}/api/auth/login`
+      : `${API_BASE_URL}/api/auth/register`;
 
     try {
       const response = await fetch(endpoint, {

@@ -9,6 +9,32 @@ export const MessageState = {
 
 let tempIdCounter = 0;
 
+const normalizeMessagePayload = (input, username, tempId) => {
+  if (typeof input === 'string') {
+    return {
+      id: tempId,
+      tempId,
+      user: username,
+      text: input,
+      timestamp: new Date().toISOString(),
+      type: 'text',
+      replyTo: null,
+      attachment: null,
+    };
+  }
+
+  return {
+    id: tempId,
+    tempId,
+    user: username,
+    text: input?.text || '',
+    timestamp: input?.timestamp || new Date().toISOString(),
+    type: input?.type || (input?.attachment ? input.attachment.type || 'file' : 'text'),
+    replyTo: input?.replyTo || null,
+    attachment: input?.attachment || null,
+  };
+};
+
 export const useOptimisticMessages = () => {
   const [messages, setMessages] = useState([]);
   const [pendingMessages, setPendingMessages] = useState(new Map());
@@ -20,14 +46,10 @@ export const useOptimisticMessages = () => {
   }, []);
 
   // Add optimistic message
-  const addOptimisticMessage = useCallback((text, username) => {
+  const addOptimisticMessage = useCallback((input, username) => {
     const tempId = generateTempId();
     const optimisticMessage = {
-      id: tempId,
-      tempId,
-      user: username,
-      text,
-      timestamp: new Date().toISOString(),
+      ...normalizeMessagePayload(input, username, tempId),
       state: MessageState.SENDING,
       isOptimistic: true,
     };
@@ -45,6 +67,7 @@ export const useOptimisticMessages = () => {
         msg.tempId === tempId
           ? {
               ...msg,
+              ...(serverData.message || {}),
               id: serverData.id,
               timestamp: serverData.timestamp,
               state: MessageState.SENT,
@@ -114,14 +137,9 @@ export const useOptimisticMessages = () => {
   }, []);
 
   // Add message to queue (for offline sending)
-  const queueMessage = useCallback((text, username) => {
+  const queueMessage = useCallback((input, username) => {
     const tempId = generateTempId();
-    const queuedMessage = {
-      tempId,
-      text,
-      username,
-      timestamp: new Date().toISOString(),
-    };
+    const queuedMessage = normalizeMessagePayload(input, username, tempId);
     messageQueueRef.current.push(queuedMessage);
     return tempId;
   }, [generateTempId]);

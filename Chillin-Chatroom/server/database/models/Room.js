@@ -1,13 +1,23 @@
 const { getPool } = require('../connection');
 
+const slugify = (value) =>
+  value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 120);
+
 class Room {
   static async create({ name, description, creator, isPrivate, password }) {
     const pool = getPool();
+    const slug = slugify(name);
+
     const result = await pool.query(
-      `INSERT INTO rooms (name, description, creator, is_private, password, member_count, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, 0, NOW(), NOW())
-       RETURNING id, name, description, creator, is_private, member_count, created_at`,
-      [name, description, creator, isPrivate, password]
+      `INSERT INTO rooms (name, slug, description, creator, is_private, password, member_count, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, 0, NOW(), NOW())
+       RETURNING id, name, slug, description, creator, is_private, member_count, created_at, updated_at`,
+      [name, slug || name, description, creator, isPrivate, password]
     );
     return result.rows[0];
   }
@@ -24,7 +34,7 @@ class Room {
   static async findAll() {
     const pool = getPool();
     const result = await pool.query(
-      'SELECT id, name, description, creator, is_private, member_count, created_at FROM rooms ORDER BY created_at DESC'
+      'SELECT id, name, slug, description, creator, is_private, member_count, created_at, updated_at FROM rooms ORDER BY created_at DESC'
     );
     return result.rows;
   }

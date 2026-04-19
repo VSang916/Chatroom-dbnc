@@ -66,6 +66,8 @@
   cursor: pointer;
   transition: all var(--transition-fast);
   border-left: 3px solid transparent;
+  text-decoration: none;
+  color: inherit;
 }
 
 .room-item:hover {
@@ -162,6 +164,12 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.sidebar-empty-state {
+  padding: var(--space-2) var(--space-5);
+  color: var(--text-400);
+  font-size: var(--text-caption);
 }
 
 /* Sidebar Footer */

@@ -3,12 +3,23 @@ const { getPool } = require('../connection');
 class Reaction {
   static async create({ messageId, username, emoji }) {
     const pool = getPool();
+
+    const userResult = await pool.query(
+      'SELECT id, username FROM users WHERE username = $1',
+      [username]
+    );
+    const user = userResult.rows[0];
+
+    if (!user) {
+      throw new Error(`User '${username}' does not exist`);
+    }
+
     try {
       const result = await pool.query(
-        `INSERT INTO reactions (message_id, username, emoji, created_at)
-         VALUES ($1, $2, $3, NOW())
-         RETURNING id, message_id, username, emoji, created_at`,
-        [messageId, username, emoji]
+        `INSERT INTO message_reactions (message_id, user_id, emoji, username, created_at)
+         VALUES ($1, $2, $3, $4, NOW())
+         RETURNING message_id, user_id, username, emoji, created_at`,
+        [messageId, user.id, emoji, user.username]
       );
       return result.rows[0];
     } catch (error) {
@@ -23,8 +34,8 @@ class Reaction {
   static async findByMessage(messageId) {
     const pool = getPool();
     const result = await pool.query(
-      `SELECT id, message_id, username, emoji, created_at
-       FROM reactions
+      `SELECT message_id, user_id, username, emoji, created_at
+       FROM message_reactions
        WHERE message_id = $1
        ORDER BY created_at ASC`,
       [messageId]
@@ -35,9 +46,9 @@ class Reaction {
   static async delete({ messageId, username, emoji }) {
     const pool = getPool();
     const result = await pool.query(
-      `DELETE FROM reactions
+      `DELETE FROM message_reactions
        WHERE message_id = $1 AND username = $2 AND emoji = $3
-       RETURNING id`,
+       RETURNING message_id`,
       [messageId, username, emoji]
     );
     return result.rows[0] || null;
@@ -47,7 +58,7 @@ class Reaction {
     const pool = getPool();
     const result = await pool.query(
       `SELECT COUNT(*) as count
-       FROM reactions
+       FROM message_reactions
        WHERE message_id = $1 AND emoji = $2`,
       [messageId, emoji]
     );
@@ -57,7 +68,7 @@ class Reaction {
   static async getUserReaction(messageId, username, emoji) {
     const pool = getPool();
     const result = await pool.query(
-      `SELECT id FROM reactions
+      `SELECT message_id FROM message_reactions
        WHERE message_id = $1 AND username = $2 AND emoji = $3`,
       [messageId, username, emoji]
     );

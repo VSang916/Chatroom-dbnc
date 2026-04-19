@@ -2,25 +2,23 @@ import React from "react";
 import { Link } from "react-router-dom";
 import "./Sidebar.css";
 
-const SAMPLE_ROOMS = [
-  { name: 'General', emoji: '💬', online: 42, status: 'active' },
-  { name: 'Gaming', emoji: '🎮', online: 18, status: 'active' },
-  { name: 'Tech Talk', emoji: '💻', online: 7, status: 'idle' },
-  { name: 'Random', emoji: '🎲', online: 0, status: 'offline' },
-];
+const roomEmoji = (roomName = "") => {
+  const normalized = roomName.toLowerCase();
+  if (normalized.includes("game")) return "🎮";
+  if (normalized.includes("tech") || normalized.includes("dev")) return "💻";
+  if (normalized.includes("random")) return "🎲";
+  if (normalized.includes("music")) return "🎵";
+  if (normalized.includes("database")) return "🗄️";
+  return "💬";
+};
 
-const SAMPLE_DMS = [
-  { name: 'Alice', status: 'active' },
-  { name: 'Bob', status: 'idle' },
-  { name: 'Charlie', status: 'offline' },
-];
-
-const Sidebar = ({ currentRoom, currentUser }) => {
-  const getStatusIndicator = (status) => {
-    if (status === 'active') return '🟢';
-    if (status === 'idle') return '🟡';
-    return '⚫';
+const Sidebar = ({ currentRoom, currentUser, rooms = [], onlineUsers = [] }) => {
+  const getStatusIndicator = (memberCount) => {
+    if (memberCount > 0) return "🟢";
+    return "⚫";
   };
+
+  const displayName = currentUser || localStorage.getItem("chatDisplayName") || "guest";
 
   return (
     <div className="chat-sidebar">
@@ -43,44 +41,53 @@ const Sidebar = ({ currentRoom, currentUser }) => {
             <span className="section-title">ROOMS</span>
           </div>
           <div className="rooms-list">
-            {SAMPLE_ROOMS.map((room, index) => (
-              <div 
-                key={index} 
-                className={`room-item ${room.name === currentRoom ? 'active' : ''}`}
-              >
-                <span className="room-emoji">{room.emoji}</span>
-                <div className="room-item-info">
-                  <span className="room-name">{room.name}</span>
-                  <div className="room-meta">
-                    <span className="status-indicator">{getStatusIndicator(room.status)}</span>
-                    <span className="room-online">{room.online} online</span>
+            {rooms.length === 0 ? (
+              <div className="sidebar-empty-state">No rooms available</div>
+            ) : (
+              rooms.map((room) => (
+                <Link
+                  key={room.name}
+                  to={`/chat?name=${encodeURIComponent(displayName)}&room=${encodeURIComponent(room.name)}`}
+                  className={`room-item ${room.name === currentRoom ? "active" : ""}`}
+                >
+                  <span className="room-emoji">{roomEmoji(room.name)}</span>
+                  <div className="room-item-info">
+                    <span className="room-name">{room.name}</span>
+                    <div className="room-meta">
+                      <span className="status-indicator">{getStatusIndicator(room.memberCount || 0)}</span>
+                      <span className="room-online">{room.memberCount || 0} online</span>
+                    </div>
                   </div>
-                </div>
-              </div>
-            ))}
+                </Link>
+              ))
+            )}
           </div>
         </div>
 
         <div className="sidebar-section">
           <div className="section-header">
-            <span className="section-title">DIRECT MESSAGES</span>
+            <span className="section-title">ONLINE USERS</span>
           </div>
           <div className="dms-list">
-            {SAMPLE_DMS.map((dm, index) => (
-              <div key={index} className="dm-item">
-                <div className="dm-avatar">
-                  <span className="avatar-text">{dm.name.charAt(0)}</span>
-                  <span className="dm-status">{getStatusIndicator(dm.status)}</span>
+            {onlineUsers.length === 0 ? (
+              <div className="sidebar-empty-state">No active users in this room</div>
+            ) : (
+              onlineUsers.map((user) => (
+                <div key={user.name} className="dm-item">
+                  <div className="dm-avatar">
+                    <span className="avatar-text">{user.name.charAt(0).toUpperCase()}</span>
+                    <span className="dm-status">{user.status === "offline" ? "⚫" : "🟢"}</span>
+                  </div>
+                  <span className="dm-name">{user.name}</span>
                 </div>
-                <span className="dm-name">{dm.name}</span>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </div>
       </div>
 
       <div className="sidebar-footer">
-        <Link to="/rooms" className="add-room-btn">
+        <Link to={`/rooms?name=${encodeURIComponent(displayName)}`} className="add-room-btn">
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
             <path d="M8 3V13M3 8H13" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
           </svg>

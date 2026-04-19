@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
+import queryString from "query-string";
+import { API_BASE_URL } from "../../config";
 import "./RoomList.css";
 
 const roomThemes = ['blue', 'purple', 'green', 'orange', 'cyan', 'rose'];
@@ -11,7 +13,8 @@ const CATEGORIES = [
   { id: 'random', label: 'Random', icon: '🎲' }
 ];
 
-const RoomList = () => {
+const RoomList = ({ location }) => {
+  const initialQuery = queryString.parse(location.search);
   const [rooms, setRooms] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showCreateForm, setShowCreateForm] = useState(false);
@@ -20,7 +23,14 @@ const RoomList = () => {
     description: "",
     password: "",
   });
-  const [userName, setUserName] = useState("");
+  const [userName, setUserName] = useState(() => {
+    try {
+      const storedUser = JSON.parse(localStorage.getItem("user") || "null");
+      return storedUser?.username || localStorage.getItem("chatDisplayName") || initialQuery.name || "";
+    } catch {
+      return localStorage.getItem("chatDisplayName") || initialQuery.name || "";
+    }
+  });
   const [selectedRoom, setSelectedRoom] = useState(null);
   const [roomPassword, setRoomPassword] = useState("");
   const [activeCategory, setActiveCategory] = useState('trending');
@@ -30,9 +40,15 @@ const RoomList = () => {
     fetchRooms();
   }, []);
 
+  useEffect(() => {
+    if (userName) {
+      localStorage.setItem("chatDisplayName", userName);
+    }
+  }, [userName]);
+
   const fetchRooms = async () => {
     try {
-      const response = await fetch("http://localhost:5000/api/rooms");
+      const response = await fetch(`${API_BASE_URL}/api/rooms`);
       const data = await response.json();
       setRooms(data.rooms);
       setLoading(false);
@@ -44,19 +60,20 @@ const RoomList = () => {
 
   const handleCreateRoom = async (e) => {
     e.preventDefault();
-    if (!userName) {
+    const trimmedUserName = userName.trim();
+    if (!trimmedUserName) {
       alert("Please enter your name first!");
       return;
     }
     try {
-      const response = await fetch("http://localhost:5000/api/rooms/create", {
+      const response = await fetch(`${API_BASE_URL}/api/rooms/create`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
           ...newRoom,
-          creator: userName,
+          creator: trimmedUserName.toLowerCase(),
         }),
       });
 
@@ -66,7 +83,8 @@ const RoomList = () => {
       } else {
         setShowCreateForm(false);
         setNewRoom({ name: "", description: "", password: "" });
-        fetchRooms();
+        await fetchRooms();
+        window.location.href = `/chat?name=${encodeURIComponent(trimmedUserName)}&room=${encodeURIComponent(data.room.name)}`;
       }
     } catch (error) {
       console.error("Error creating room:", error);
@@ -75,7 +93,8 @@ const RoomList = () => {
   };
 
   const handleJoinRoom = (room) => {
-    if (!userName) {
+    const trimmedUserName = userName.trim();
+    if (!trimmedUserName) {
       alert("Please enter your name first!");
       return;
     }
@@ -87,8 +106,9 @@ const RoomList = () => {
   };
 
   const joinRoom = async (roomName, password) => {
+    const trimmedUserName = userName.trim();
     try {
-      const response = await fetch("http://localhost:5000/api/rooms/join", {
+      const response = await fetch(`${API_BASE_URL}/api/rooms/join`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -100,7 +120,8 @@ const RoomList = () => {
       if (data.error) {
         alert(data.error);
       } else {
-        window.location.href = `/chat?name=${userName}&room=${roomName}`;
+        localStorage.setItem("chatDisplayName", trimmedUserName);
+        window.location.href = `/chat?name=${encodeURIComponent(trimmedUserName)}&room=${encodeURIComponent(roomName)}`;
       }
     } catch (error) {
       console.error("Error joining room:", error);
@@ -256,7 +277,7 @@ const RoomList = () => {
                     <button
                       className="join-room-btn"
                       onClick={() => handleJoinRoom(room)}
-                      disabled={!userName}
+                      disabled={!userName.trim()}
                     >
                       Join Room →
                     </button>
@@ -323,7 +344,7 @@ const RoomList = () => {
                   />
                 </div>
                 
-                <button type="submit" className="modal-button primary" disabled={!userName}>
+                <button type="submit" className="modal-button primary" disabled={!userName.trim()}>
                   Create Space
                 </button>
               </form>

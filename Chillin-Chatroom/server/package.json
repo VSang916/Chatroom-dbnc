@@ -6,6 +6,8 @@
   "scripts": {
     "start": "node index.js",
     "dev": "nodemon index.js",
+    "db:migrate": "node database/migrate.js",
+    "db:seed": "node database/seed.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],
@@ -16,6 +18,7 @@
     "@aws-sdk/s3-request-presigner": "^3.645.0",
     "@socket.io/redis-adapter": "^8.3.0",
     "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
     "express": "^4.22.1",
     "nodemon": "^2.0.3",
     "pg": "^8.12.0",

@@ -4,13 +4,13 @@ import queryString from "query-string";
 import InfoBar from "../InfoBar/InfoBar";
 import Input from "../Input/Input";
 import Messages from "../Messages/Messages";
-import TextContainer from "../TextContainer/TextContainer";
 import ConnectionStatus from "../ConnectionStatus/ConnectionStatus";
 import Sidebar from "../Sidebar/Sidebar";
 import MembersPanel from "../MembersPanel/MembersPanel";
 
-import { useSocketConnection, ConnectionState } from "../../hooks/useSocketConnection";
-import { useOptimisticMessages, MessageState } from "../../hooks/useOptimisticMessages";
+import { useSocketConnection } from "../../hooks/useSocketConnection";
+import { useOptimisticMessages } from "../../hooks/useOptimisticMessages";
+import { SOCKET_URL, API_BASE_URL } from "../../config";
 
 import "./Chat.css";
 
@@ -21,11 +21,15 @@ const Chat = ({ location }) => {
   const [message, setMessage] = useState("");
   const [typingUsers, setTypingUsers] = useState([]);
   const [replyingTo, setReplyingTo] = useState(null);
-  
-  const typingTimeoutRef = useRef(null);
-  const ENDPOINT = process.env.REACT_APP_ENDPOINT || "localhost:5000";
+  const [availableRooms, setAvailableRooms] = useState([]);
+  const [showSearch, setShowSearch] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [showRoomSettings, setShowRoomSettings] = useState(false);
 
-  // Use connection hook
+  const typingTimeoutRef = useRef(null);
+  const ENDPOINT = SOCKET_URL;
+  const normalizedName = name.trim().toLowerCase();
+
   const {
     socket,
     connectionState,
@@ -38,7 +42,6 @@ const Chat = ({ location }) => {
     isConnected,
   } = useSocketConnection(ENDPOINT);
 
-  // Use optimistic messages hook
   const {
     messages,
     addOptimisticMessage,
@@ -52,19 +55,30 @@ const Chat = ({ location }) => {
     setAllMessages,
   } = useOptimisticMessages();
 
-  // Initialize socket connection
-  useEffect(() => {
-    const { name, room } = queryString.parse(location.search);
+  const fetchRooms = useCallback(async () => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/rooms`);
+      const data = await response.json();
+      if (Array.isArray(data.rooms)) {
+        setAvailableRooms(data.rooms);
+      }
+    } catch (error) {
+      console.error("Error fetching rooms for chat:", error);
+    }
+  }, []);
 
-    if (!name || !room) {
+  useEffect(() => {
+    const { name: queryName, room: queryRoom } = queryString.parse(location.search);
+
+    if (!queryName || !queryRoom) {
       window.location.href = "/";
       return;
     }
 
-    setRoom(room);
-    setName(name);
+    setRoom(queryRoom);
+    setName(queryName);
+    localStorage.setItem("chatDisplayName", queryName);
 
-    // Connect socket
     const socketInstance = connect();
 
     return () => {
@@ -74,7 +88,10 @@ const Chat = ({ location }) => {
     };
   }, [location.search, connect]);
 
-  // Join room when connected
+  useEffect(() => {
+    fetchRooms();
+  }, [fetchRooms]);
+
   useEffect(() => {
     if (!socket || !isConnected || !name || !room) return;
 
@@ -85,62 +102,63 @@ const Chat = ({ location }) => {
       }
     });
 
-    // Send queued messages after reconnection
     const queuedMessages = getQueuedMessages();
     if (queuedMessages.length > 0) {
-      queuedMessages.forEach(queuedMsg => {
-        socket.emit("sendMessage", { text: queuedMsg.text, tempId: queuedMsg.tempId }, (error) => {
-          if (error) {
-            markMessageFailed(queuedMsg.tempId, error);
+      queuedMessages.forEach((queuedMsg) => {
+        socket.emit(
+          "sendMessage",
+          {
+            text: queuedMsg.text,
+            tempId: queuedMsg.tempId,
+            replyToId: queuedMsg.replyTo?.id || null,
+            attachment: queuedMsg.attachment || null,
+            type: queuedMsg.type || undefined,
+          },
+          (error) => {
+            if (error) {
+              markMessageFailed(queuedMsg.tempId, error);
+            }
           }
-        });
+        );
       });
       clearQueue();
     }
   }, [socket, isConnected, name, room, getQueuedMessages, clearQueue, markMessageFailed]);
 
-  // Setup socket event listeners
   useEffect(() => {
     if (!socket) return;
 
-    // Message history
-    const handleMessageHistory = ({ messages }) => {
-      setAllMessages(messages);
+    const handleMessageHistory = ({ messages: historyMessages }) => {
+      setAllMessages(historyMessages);
     };
 
-    // New message from server
-    const handleMessage = (message) => {
-      // Check if this is our own message (already shown optimistically)
-      if (message.user !== name.trim().toLowerCase()) {
-        addReceivedMessage(message);
+    const handleMessage = (incomingMessage) => {
+      if (incomingMessage.user !== normalizedName) {
+        addReceivedMessage(incomingMessage);
       }
     };
 
-    // Message confirmation
-    const handleMessageConfirmed = ({ tempId, id, timestamp }) => {
-      confirmMessage(tempId, { id, timestamp });
+    const handleMessageConfirmed = ({ tempId, id, timestamp, message: confirmedMessage }) => {
+      confirmMessage(tempId, { id, timestamp, message: confirmedMessage });
     };
 
-    // Room data
-    const handleRoomData = ({ users }) => {
-      setUsers(users);
+    const handleRoomData = ({ users: roomUsers }) => {
+      setUsers(roomUsers);
+      setAvailableRooms((prev) =>
+        prev.map((item) =>
+          item.name === room ? { ...item, memberCount: roomUsers.length } : item
+        )
+      );
     };
 
-    // Typing indicators
     const handleUserTyping = ({ user }) => {
-      setTypingUsers((prev) => {
-        if (!prev.includes(user)) {
-          return [...prev, user];
-        }
-        return prev;
-      });
+      setTypingUsers((prev) => (prev.includes(user) ? prev : [...prev, user]));
     };
 
     const handleUserStoppedTyping = ({ user }) => {
-      setTypingUsers((prev) => prev.filter((u) => u !== user));
+      setTypingUsers((prev) => prev.filter((item) => item !== user));
     };
 
-    // Register listeners
     socket.on("messageHistory", handleMessageHistory);
     socket.on("message", handleMessage);
     socket.on("messageConfirmed", handleMessageConfirmed);
@@ -148,7 +166,6 @@ const Chat = ({ location }) => {
     socket.on("userTyping", handleUserTyping);
     socket.on("userStoppedTyping", handleUserStoppedTyping);
 
-    // Cleanup
     return () => {
       socket.off("messageHistory", handleMessageHistory);
       socket.off("message", handleMessage);
@@ -157,57 +174,101 @@ const Chat = ({ location }) => {
       socket.off("userTyping", handleUserTyping);
       socket.off("userStoppedTyping", handleUserStoppedTyping);
     };
-  }, [socket, name, addReceivedMessage, confirmMessage, setAllMessages]);
+  }, [socket, normalizedName, room, addReceivedMessage, confirmMessage, setAllMessages]);
 
-  // Send message
-  const sendMessage = useCallback((event) => {
-    event.preventDefault();
-
-    if (!message.trim()) return;
-
-    const messageText = message.trim();
-    setMessage("");
-
-    // Stop typing indicator
-    if (socket && isConnected) {
-      socket.emit("stopTyping");
+  useEffect(() => {
+    return () => {
       if (typingTimeoutRef.current) {
         clearTimeout(typingTimeoutRef.current);
-        typingTimeoutRef.current = null;
       }
+    };
+  }, []);
+
+  const stopTypingIfNeeded = useCallback(() => {
+    if (socket && isConnected) {
+      socket.emit("stopTyping");
     }
 
-    if (!socket || !isConnected) {
-      // Queue message if not connected
-      const tempId = queueMessage(messageText, name);
-      addOptimisticMessage(messageText, name.trim().toLowerCase());
-      return;
+    if (typingTimeoutRef.current) {
+      clearTimeout(typingTimeoutRef.current);
+      typingTimeoutRef.current = null;
     }
+  }, [socket, isConnected]);
 
-    // Add optimistic message
-    const tempId = addOptimisticMessage(messageText, name.trim().toLowerCase());
+  const sendMessage = useCallback(
+    (event) => {
+      event.preventDefault();
 
-    // Send to server
-    socket.emit("sendMessage", { text: messageText, tempId }, (error) => {
-      if (error) {
-        markMessageFailed(tempId, error);
+      if (!message.trim()) return;
+
+      const messageText = message.trim();
+      const activeReply = replyingTo;
+
+      setMessage("");
+      setReplyingTo(null);
+      stopTypingIfNeeded();
+
+      if (!socket || !isConnected) {
+        queueMessage({ text: messageText, replyTo: activeReply }, name);
+        addOptimisticMessage({ text: messageText, replyTo: activeReply }, normalizedName);
+        return;
       }
-    });
-  }, [message, socket, isConnected, name, addOptimisticMessage, markMessageFailed, queueMessage]);
 
-  // Retry failed message
-  const handleRetry = useCallback((tempId) => {
-    const msg = retryMessage(tempId);
-    if (msg && socket && isConnected) {
-      socket.emit("sendMessage", { text: msg.text, tempId: msg.tempId }, (error) => {
-        if (error) {
-          markMessageFailed(msg.tempId, error);
+      const tempId = addOptimisticMessage(
+        { text: messageText, replyTo: activeReply },
+        normalizedName
+      );
+
+      socket.emit(
+        "sendMessage",
+        { text: messageText, tempId, replyToId: activeReply?.id || null },
+        (error) => {
+          if (error) {
+            markMessageFailed(tempId, error);
+          }
         }
-      });
-    }
-  }, [socket, isConnected, retryMessage, markMessageFailed]);
+      );
+    },
+    [
+      message,
+      replyingTo,
+      stopTypingIfNeeded,
+      socket,
+      isConnected,
+      queueMessage,
+      name,
+      addOptimisticMessage,
+      normalizedName,
+      markMessageFailed,
+    ]
+  );
 
-  // Handle typing
+  const handleRetry = useCallback(
+    (tempId) => {
+      const failedMessage = retryMessage(tempId);
+      if (!failedMessage || !socket || !isConnected) {
+        return;
+      }
+
+      socket.emit(
+        "sendMessage",
+        {
+          text: failedMessage.text,
+          tempId: failedMessage.tempId,
+          replyToId: failedMessage.replyTo?.id || null,
+          attachment: failedMessage.attachment || null,
+          type: failedMessage.type || undefined,
+        },
+        (error) => {
+          if (error) {
+            markMessageFailed(failedMessage.tempId, error);
+          }
+        }
+      );
+    },
+    [socket, isConnected, retryMessage, markMessageFailed]
+  );
+
   const handleTyping = useCallback(() => {
     if (!socket || !isConnected) return;
 
@@ -224,40 +285,122 @@ const Chat = ({ location }) => {
     }, 1000);
   }, [socket, isConnected]);
 
-  // Cleanup typing timeout
-  useEffect(() => {
-    return () => {
-      if (typingTimeoutRef.current) {
-        clearTimeout(typingTimeoutRef.current);
-      }
-    };
-  }, []);
-
-  // Handle reply
   const handleReply = useCallback((messageData) => {
     setReplyingTo(messageData);
   }, []);
 
-  // Clear reply
   const handleClearReply = useCallback(() => {
     setReplyingTo(null);
   }, []);
 
-  // Handle reaction
-  const handleReact = useCallback((messageId, emoji) => {
-    if (!socket || !isConnected) return;
-    
-    // TODO: Implement reaction logic with backend
-    socket.emit("addReaction", { messageId, emoji });
-  }, [socket, isConnected]);
+  const handleReact = useCallback(() => {}, []);
 
-  // Handle file upload
-  const handleFileUpload = useCallback((file) => {
-    if (!socket || !isConnected) return;
-    
-    // TODO: Implement file upload logic with backend
-    console.log("File upload:", file);
-  }, [socket, isConnected]);
+  const readFileAsDataUrl = useCallback(
+    (file) =>
+      new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error("Failed to read file"));
+        reader.readAsDataURL(file);
+      }),
+    []
+  );
+
+  const handleFileUpload = useCallback(
+    async (file) => {
+      if (!socket || !isConnected) {
+        throw new Error("Please reconnect before uploading files.");
+      }
+
+      const fileDataUrl = await readFileAsDataUrl(file);
+      const response = await fetch(`${API_BASE_URL}/api/uploads`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          filename: file.name,
+          mimeType: file.type || "application/octet-stream",
+          dataUrl: fileDataUrl,
+        }),
+      });
+
+      const data = await response.json();
+      if (!response.ok || data.error) {
+        throw new Error(data.error || "Failed to upload file");
+      }
+
+      const activeReply = replyingTo;
+      const caption = message.trim();
+
+      setMessage("");
+      setReplyingTo(null);
+      stopTypingIfNeeded();
+
+      const tempId = addOptimisticMessage(
+        {
+          text: caption,
+          attachment: data.attachment,
+          replyTo: activeReply,
+          type: data.attachment.type,
+        },
+        normalizedName
+      );
+
+      socket.emit(
+        "sendMessage",
+        {
+          text: caption,
+          tempId,
+          replyToId: activeReply?.id || null,
+          attachment: data.attachment,
+          type: data.attachment.type,
+        },
+        (error) => {
+          if (error) {
+            markMessageFailed(tempId, error);
+          }
+        }
+      );
+    },
+    [
+      socket,
+      isConnected,
+      readFileAsDataUrl,
+      replyingTo,
+      message,
+      stopTypingIfNeeded,
+      addOptimisticMessage,
+      normalizedName,
+      markMessageFailed,
+    ]
+  );
+
+  const currentRoomInfo =
+    availableRooms.find((item) => item.name === room) ||
+    {
+      name: room,
+      description: room === "lobby" ? "Default public lobby" : "",
+      creator: "system",
+      memberCount: users.length,
+    };
+
+  const filteredMessages = !searchQuery.trim()
+    ? messages
+    : messages.filter((item) => {
+        const haystack = `${item.user || ""} ${item.text || ""} ${item.replyTo?.text || ""}`.toLowerCase();
+        return haystack.includes(searchQuery.trim().toLowerCase());
+      });
+
+  const toggleSearch = () => {
+    setShowSearch((prev) => {
+      const next = !prev;
+      if (!next) {
+        setSearchQuery("");
+      }
+      return next;
+    });
+  };
 
   return (
     <div className="chat-page">
@@ -271,16 +414,29 @@ const Chat = ({ location }) => {
       />
 
       <div className="chat-layout">
-        {/* Left Sidebar */}
-        <Sidebar currentRoom={room} currentUser={name} />
+        <Sidebar
+          currentRoom={room}
+          currentUser={name}
+          rooms={availableRooms}
+          onlineUsers={users}
+        />
 
-        {/* Center Chat Area */}
         <div className="chat-center">
           <div className="chat-main">
-            <InfoBar room={room} isConnected={isConnected} />
-            <Messages 
-              messages={messages} 
-              name={name} 
+            <InfoBar
+              room={room}
+              roomInfo={currentRoomInfo}
+              onlineCount={users.length}
+              isConnected={isConnected}
+              showSearch={showSearch}
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+              onToggleSearch={toggleSearch}
+              onToggleSettings={() => setShowRoomSettings((prev) => !prev)}
+            />
+            <Messages
+              messages={filteredMessages}
+              name={name}
               onRetry={handleRetry}
               onReply={handleReply}
               onReact={handleReact}
@@ -310,13 +466,53 @@ const Chat = ({ location }) => {
             />
             <div className="connection-footer">
               <span className="connection-status">
-                {isConnected ? '🟢 Connected' : '🔴 Disconnected'}
+                {isConnected ? "🟢 Connected" : "🔴 Disconnected"}
               </span>
             </div>
+
+            {showRoomSettings && (
+              <div className="room-settings-backdrop" onClick={() => setShowRoomSettings(false)}>
+                <div className="room-settings-panel" onClick={(event) => event.stopPropagation()}>
+                  <div className="room-settings-header">
+                    <h3>Room Details</h3>
+                    <button className="room-settings-close" onClick={() => setShowRoomSettings(false)}>
+                      ×
+                    </button>
+                  </div>
+                  <div className="room-settings-body">
+                    <div className="room-settings-row">
+                      <span className="room-settings-label">Room</span>
+                      <span className="room-settings-value">#{currentRoomInfo.name || room}</span>
+                    </div>
+                    <div className="room-settings-row">
+                      <span className="room-settings-label">Members online</span>
+                      <span className="room-settings-value">{users.length}</span>
+                    </div>
+                    <div className="room-settings-row">
+                      <span className="room-settings-label">Created by</span>
+                      <span className="room-settings-value">{currentRoomInfo.creator || "unknown"}</span>
+                    </div>
+                    <div className="room-settings-column">
+                      <span className="room-settings-label">Description</span>
+                      <p className="room-settings-description">
+                        {currentRoomInfo.description || "No description provided for this room."}
+                      </p>
+                    </div>
+                    <div className="room-settings-column">
+                      <span className="room-settings-label">Search result count</span>
+                      <p className="room-settings-description">
+                        {searchQuery.trim()
+                          ? `${filteredMessages.length} message(s) match the current filter.`
+                          : "Search is currently off."}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
-        {/* Right Members Panel */}
         <MembersPanel users={users} currentUser={name} />
       </div>
     </div>

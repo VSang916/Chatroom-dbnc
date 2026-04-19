@@ -6,8 +6,9 @@ const MembersPanel = ({ users, currentUser }) => {
   const offlineUsers = users.filter(user => user.status === 'offline');
 
   const getStatusDot = (status) => {
-    if (status === 'active') return '🟢';
-    if (status === 'idle') return '🟡';
+    if (status === 'online' || status === 'active') return '🟢';
+    if (status === 'away' || status === 'idle') return '🟡';
+    if (status === 'busy') return '🔴';
     return '⚫';
   };
 
@@ -36,7 +37,7 @@ const MembersPanel = ({ users, currentUser }) => {
                 <span className="avatar-text">{user.name.charAt(0).toUpperCase()}</span>
               </div>
               <div className="member-info">
-                <span className="member-name">{user.name}</span>
+                <span className="member-name">{user.name}{user.name === currentUser ? " (You)" : ""}</span>
                 {getUserRole(user) && (
                   <span className="member-role">{getUserRole(user)}</span>
                 )}
@@ -60,7 +61,7 @@ const MembersPanel = ({ users, currentUser }) => {
                   <span className="avatar-text">{user.name.charAt(0).toUpperCase()}</span>
                 </div>
                 <div className="member-info">
-                  <span className="member-name">{user.name}</span>
+                  <span className="member-name">{user.name}{user.name === currentUser ? " (You)" : ""}</span>
                   {getUserRole(user) && (
                     <span className="member-role">{getUserRole(user)}</span>
                   )}

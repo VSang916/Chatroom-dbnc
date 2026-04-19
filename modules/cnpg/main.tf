@@ -52,3 +52,36 @@ resource "null_resource" "cnpg_cluster" {
 
   depends_on = [null_resource.cnpg_operator]
 }
+
+resource "null_resource" "cnpg_external_rw_service" {
+  connection {
+    type     = "ssh"
+    user     = var.ssh_user
+    password = var.ssh_password
+    host     = var.master_ip
+    timeout  = "5m"
+  }
+
+  provisioner "file" {
+    content = templatefile("${path.module}/templates/postgres-rw-nodeport.yaml.tpl", {
+      node_port = var.external_nodeport
+    })
+    destination = "/tmp/postgres-rw-nodeport.yaml"
+  }
+
+  provisioner "remote-exec" {
+    inline = [
+      "echo '=== Exposing CNPG read-write service externally ==='",
+      "kubectl apply -f /tmp/postgres-rw-nodeport.yaml",
+      "kubectl rollout status statefulset/postgres-cluster-1 -n postgres --timeout=120s || true",
+      "kubectl get svc postgres-cluster-rw-external -n postgres"
+    ]
+  }
+
+  triggers = {
+    cluster_ready = null_resource.cnpg_cluster.id
+    node_port     = tostring(var.external_nodeport)
+  }
+
+  depends_on = [null_resource.cnpg_cluster]
+}

@@ -7,17 +7,18 @@ const { sessionManager } = require('../redis');
 const authenticateSocket = async (socket, next) => {
   try {
     // Get token from query params
-    const token = socket.handshake.query.token || socket.handshake.auth.token;
+    const token = socket.handshake.query?.token || socket.handshake.auth?.token;
     
     if (!token) {
-      return next(new Error('AUTH_FAILED: No token provided'));
+      return next();
     }
 
     // Validate session token
     const sessionData = await sessionManager.getSession(token);
     
     if (!sessionData || !sessionData.userId) {
-      return next(new Error('AUTH_FAILED: Invalid or expired token'));
+      socket.authError = 'Invalid or expired token';
+      return next();
     }
 
     // Attach user info to socket
@@ -32,7 +33,8 @@ const authenticateSocket = async (socket, next) => {
     next();
   } catch (error) {
     console.error('Socket authentication error:', error);
-    next(new Error('AUTH_FAILED: Authentication failed'));
+    socket.authError = 'Authentication failed';
+    next();
   }
 };
 

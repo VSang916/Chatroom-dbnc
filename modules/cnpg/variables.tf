@@ -30,3 +30,9 @@ variable "pg_storage_size" {
   type        = string
   default     = "5Gi"
 }
+
+variable "external_nodeport" {
+  description = "NodePort used to expose the CNPG read-write service externally"
+  type        = number
+  default     = 30433
+}

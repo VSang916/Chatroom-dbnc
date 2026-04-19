@@ -25,6 +25,11 @@ const runMigrations = async () => {
       );
     `);
 
+    await client.query(`
+      ALTER TABLE users
+      ADD COLUMN IF NOT EXISTS is_guest BOOLEAN DEFAULT FALSE;
+    `);
+
     // Create indexes on users table
     await client.query(`
       CREATE INDEX IF NOT EXISTS idx_users_username ON users(username);

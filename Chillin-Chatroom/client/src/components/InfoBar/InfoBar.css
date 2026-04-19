@@ -1,3 +1,9 @@
+.info-bar-wrap {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
 /* Info Bar - Room Header */
 .info-bar {
   display: flex;
@@ -79,6 +85,11 @@
   color: var(--text-200);
 }
 
+.header-icon-btn.active {
+  background: var(--bg-700);
+  color: var(--text-200);
+}
+
 .close-btn {
   color: var(--error);
 }
@@ -88,9 +99,38 @@
   color: var(--error);
 }
 
+.chat-search-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-5);
+  background: var(--bg-800);
+  border-bottom: 1px solid var(--bg-700);
+  color: var(--text-400);
+}
+
+.chat-search-input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--bg-600);
+  background: var(--bg-700);
+  color: var(--text-100);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+  outline: none;
+}
+
+.chat-search-input:focus {
+  border-color: var(--blue-from);
+}
+
 /* Responsive */
 @media (max-width: 768px) {
   .info-bar {
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .chat-search-bar {
     padding: var(--space-3) var(--space-4);
   }
 

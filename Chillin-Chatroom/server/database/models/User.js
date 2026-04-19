@@ -1,13 +1,13 @@
 const { getPool } = require('../connection');
 
 class User {
-  static async create({ username, password, email, avatar }) {
+  static async create({ username, password, email, avatar, isGuest = false }) {
     const pool = getPool();
     const result = await pool.query(
-      `INSERT INTO users (username, password, email, avatar, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, NOW(), NOW())
-       RETURNING id, username, email, avatar, created_at`,
-      [username, password, email, avatar]
+      `INSERT INTO users (username, password, email, avatar, is_guest, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, NOW(), NOW())
+       RETURNING id, username, email, avatar, is_guest, created_at, updated_at`,
+      [username, password, email || null, avatar, isGuest]
     );
     return result.rows[0];
   }
@@ -45,9 +45,9 @@ class User {
     values.push(username);
     const result = await pool.query(
       `UPDATE users 
-       SET ${setClause.join(', ')}, updated_at = NOW()
-       WHERE username = $${paramCount}
-       RETURNING id, username, email, avatar, updated_at`,
+        SET ${setClause.join(', ')}, updated_at = NOW()
+        WHERE username = $${paramCount}
+        RETURNING id, username, email, avatar, is_guest, created_at, updated_at`,
       values
     );
     return result.rows[0] || null;

@@ -17,6 +17,7 @@ module "cnpg" {
   k3s_workers_ready = module.k3s.workers_ready
   pg_instances      = var.pg_instances
   pg_storage_size   = var.pg_storage_size
+  external_nodeport = var.cnpg_external_nodeport
 }
 
 module "pgadmin" {

@@ -1,0 +1,21 @@
+WebSocket handlers initialized
+Initializing infrastructure...
+Database connection pool initialized
+Database migrations completed successfully
+Redis clients initialized
+Infrastructure initialized successfully
+Server has started on port 5000
+New WebSocket connection: a_1Wt0LLkX9HC8ssAAAA, User: guest
+New WebSocket connection: GXkMnvy6n06SvWMzAAAB, User: guest
+New WebSocket connection: duDJLrpB5wazRoUrAAAC, User: guest
+New WebSocket connection: h5oSFx4eHBpBHG1bAAAD, User: guest
+New WebSocket connection: RfgvLSOKhLDS8Zj1AAAE, User: guest
+New WebSocket connection: eKf1UmWELNyJ-dGQAAAF, User: guest
+New WebSocket connection: bwtKxaua4Lari9E4AAAG, User: guest
+New WebSocket connection: XWAZAlEwcp7DVPw6AAAH, User: guest
+New WebSocket connection: Gt0nUTBBT11Y8sGUAAAI, User: guest
+New WebSocket connection: PXsloGO4wrD05-DYAAAJ, User: guest
+New WebSocket connection: _uA_zylDCnQmzR3TAAAK, User: guest
+New WebSocket connection: J5njmIOKHkhTvcoOAAAL, User: guest
+New WebSocket connection: 6gHGCbdQJOsNT2CHAAAM, User: guest
+New WebSocket connection: QTp5Z1bgQuHwguznAAAN, User: guest

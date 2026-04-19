@@ -1,18 +1,24 @@
 const crypto = require("crypto");
-const { saveUser, getAuthUser } = require("./storage");
+const User = require("./database/models/User");
+const { serializeUser } = require("./serializers");
 
 // Simple password hashing (in production, use bcrypt)
 const hashPassword = (password) => {
   return crypto.createHash("sha256").update(password).digest("hex");
 };
 
-const registerUser = ({ username, password, email, avatar }) => {
+const normalizeUsername = (username) => username.trim().toLowerCase();
+
+const defaultAvatar = (username) =>
+  `https://ui-avatars.com/api/?name=${encodeURIComponent(username)}&background=random`;
+
+const registerUser = async ({ username, password, email, avatar }) => {
   // Validate inputs
   if (!username || !password) {
     return { error: "Username and password are required!" };
   }
 
-  const trimmedUsername = username.trim().toLowerCase();
+  const trimmedUsername = normalizeUsername(username);
 
   if (trimmedUsername.length < 3) {
     return { error: "Username must be at least 3 characters!" };
@@ -27,37 +33,44 @@ const registerUser = ({ username, password, email, avatar }) => {
   }
 
   // Check if user already exists
-  const existingUser = getAuthUser(trimmedUsername);
+  const existingUser = await User.findByUsername(trimmedUsername);
   if (existingUser) {
-    return { error: "Username already taken!" };
+    if (!existingUser.is_guest) {
+      return { error: "Username already taken!" };
+    }
+
+    const updatedUser = await User.update(trimmedUsername, {
+      password: hashPassword(password),
+      email: email || null,
+      avatar: avatar || defaultAvatar(trimmedUsername),
+      is_guest: false,
+    });
+
+    return { user: serializeUser(updatedUser) };
   }
 
   // Create user
-  const user = {
+  const user = await User.create({
     username: trimmedUsername,
     password: hashPassword(password),
-    email: email || "",
-    avatar: avatar || `https://ui-avatars.com/api/?name=${trimmedUsername}&background=random`,
-    createdAt: new Date().toISOString(),
-  };
+    email: email || null,
+    avatar: avatar || defaultAvatar(trimmedUsername),
+    isGuest: false,
+  });
 
-  saveUser(user);
-
-  // Return user without password
-  const { password: _, ...userWithoutPassword } = user;
-  return { user: userWithoutPassword };
+  return { user: serializeUser(user) };
 };
 
-const loginUser = ({ username, password }) => {
+const loginUser = async ({ username, password }) => {
   // Validate inputs
   if (!username || !password) {
     return { error: "Username and password are required!" };
   }
 
-  const trimmedUsername = username.trim().toLowerCase();
+  const trimmedUsername = normalizeUsername(username);
 
-  // Get user from storage
-  const user = getAuthUser(trimmedUsername);
+  // Get user from database
+  const user = await User.findByUsername(trimmedUsername);
   if (!user) {
     return { error: "Invalid username or password!" };
   }
@@ -68,9 +81,26 @@ const loginUser = ({ username, password }) => {
     return { error: "Invalid username or password!" };
   }
 
-  // Return user without password
-  const { password: _, ...userWithoutPassword } = user;
-  return { user: userWithoutPassword };
+  return { user: serializeUser(user) };
+};
+
+const ensureGuestUser = async (username) => {
+  const trimmedUsername = normalizeUsername(username);
+  const existingUser = await User.findByUsername(trimmedUsername);
+
+  if (existingUser) {
+    return { user: serializeUser(existingUser), existingUser };
+  }
+
+  const guestUser = await User.create({
+    username: trimmedUsername,
+    password: hashPassword(`guest:${trimmedUsername}`),
+    email: null,
+    avatar: defaultAvatar(trimmedUsername),
+    isGuest: true,
+  });
+
+  return { user: serializeUser(guestUser), existingUser: guestUser };
 };
 
 const generateSessionToken = () => {
@@ -78,7 +108,9 @@ const generateSessionToken = () => {
 };
 
 module.exports = {
+  hashPassword,
   registerUser,
   loginUser,
+  ensureGuestUser,
   generateSessionToken,
 };

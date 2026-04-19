@@ -43,6 +43,12 @@ variable "pg_storage_size" {
   default     = "5Gi"
 }
 
+variable "cnpg_external_nodeport" {
+  description = "NodePort used to expose the CNPG read-write service externally"
+  type        = number
+  default     = 30433
+}
+
 # ─── pgAdmin ─────────────────────────────────────────────────────────────────
 
 variable "pgadmin_email" {

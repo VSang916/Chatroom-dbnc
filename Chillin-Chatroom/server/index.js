@@ -1,23 +1,25 @@
+require("dotenv").config();
+
 const express = require("express");
 const socketio = require("socket.io");
 const http = require("http");
 const cors = require("cors");
+const fs = require("fs/promises");
+const path = require("path");
+const crypto = require("crypto");
 
 // Database imports
 const { initDatabase } = require("./database/connection");
 const { runMigrations } = require("./database/migrations");
-const User = require("./database/models/User");
-const Room = require("./database/models/Room");
 const Message = require("./database/models/Message");
+const { serializeMessage } = require("./serializers");
 
 // Redis imports
 const { 
   initRedis, 
   getRedisAdapter, 
   sessionManager, 
-  presenceManager, 
   cacheManager,
-  messageQueue,
   pubsubManager 
 } = require("./redis");
 
@@ -27,23 +29,101 @@ const { initS3 } = require("./storage/s3Client");
 // WebSocket imports
 const { initializeWebSocket } = require("./websocket");
 
-// Legacy imports (for backward compatibility during transition)
+// Application logic
 const { registerUser, loginUser } = require("./auth.js");
-const { createRoom: createRoomLegacy, joinRoom: joinRoomLegacy } = require("./rooms.js");
-
-// Middleware
-const messageValidator = require("./middleware/messageValidation");
+const { createRoom, joinRoom, getRoomList } = require("./rooms.js");
 
 const PORT = process.env.PORT || 5000;
 const router = require("./router");
+const uploadsDir = path.join(__dirname, "uploads");
 
 const app = express();
-app.use(cors());
-app.use(express.json());
+app.use(cors({
+  origin: process.env.CLIENT_ORIGIN || "http://localhost:3000",
+  methods: ["GET", "POST"],
+}));
+app.use(express.json({ limit: "15mb" }));
+app.use("/uploads", express.static(uploadsDir));
+
+const attachmentTypeFromMime = (mimeType = "") => {
+  if (mimeType.startsWith("image/")) return "image";
+  if (mimeType.startsWith("video/")) return "video";
+  if (mimeType.startsWith("audio/")) return "voice";
+  return "file";
+};
+
+const extensionFromMime = (mimeType = "") => {
+  const knownExtensions = {
+    "image/jpeg": ".jpg",
+    "image/png": ".png",
+    "image/gif": ".gif",
+    "image/webp": ".webp",
+    "video/mp4": ".mp4",
+    "video/webm": ".webm",
+    "audio/mpeg": ".mp3",
+    "audio/wav": ".wav",
+    "application/pdf": ".pdf",
+    "text/plain": ".txt",
+    "application/msword": ".doc",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
+  };
+
+  return knownExtensions[mimeType] || "";
+};
+
+const sanitizeFileName = (value = "file") =>
+  value.replace(/[^a-zA-Z0-9._-]/g, "-").replace(/-+/g, "-");
 
 // Health check endpoint
 app.get('/health', (req, res) => {
   res.status(200).json({ status: 'ok', timestamp: new Date().toISOString() });
+});
+
+app.post("/api/uploads", async (req, res) => {
+  try {
+    const { filename, mimeType, dataUrl } = req.body || {};
+
+    if (!filename || !mimeType || !dataUrl) {
+      return res.status(400).json({ error: "filename, mimeType and dataUrl are required" });
+    }
+
+    const matched = dataUrl.match(/^data:(.+);base64,(.+)$/);
+    if (!matched) {
+      return res.status(400).json({ error: "Invalid dataUrl payload" });
+    }
+
+    const fileBuffer = Buffer.from(matched[2], "base64");
+    if (fileBuffer.length > 8 * 1024 * 1024) {
+      return res.status(413).json({ error: "File is too large. Maximum allowed size is 8MB." });
+    }
+
+    await fs.mkdir(uploadsDir, { recursive: true });
+
+    const originalExtension = path.extname(filename);
+    const finalExtension = originalExtension || extensionFromMime(mimeType);
+    const safeBaseName = sanitizeFileName(path.basename(filename, originalExtension || undefined));
+    const storedFileName = `${Date.now()}-${crypto.randomBytes(6).toString("hex")}-${safeBaseName}${finalExtension}`;
+    const targetPath = path.join(uploadsDir, storedFileName);
+
+    await fs.writeFile(targetPath, fileBuffer);
+
+    const fileUrl = `${req.protocol}://${req.get("host")}/uploads/${storedFileName}`;
+    const attachmentType = attachmentTypeFromMime(mimeType);
+
+    res.json({
+      attachment: {
+        filename,
+        size: fileBuffer.length,
+        mimeType,
+        url: fileUrl,
+        thumbnail: attachmentType === "image" ? fileUrl : null,
+        type: attachmentType,
+      },
+    });
+  } catch (error) {
+    console.error("Upload error:", error);
+    res.status(500).json({ error: "Failed to upload file" });
+  }
 });
 
 const server = http.createServer(app);
@@ -106,8 +186,16 @@ const initInfrastructure = async () => {
       }
     });
     
-    // Initialize S3/MinIO (if credentials are provided)
-    if (process.env.S3_ACCESS_KEY_ID || process.env.USE_MINIO === 'true') {
+    // Initialize S3/MinIO only when explicitly configured
+    const shouldInitStorage =
+      process.env.USE_MINIO === 'true' ||
+      Boolean(
+        process.env.S3_ACCESS_KEY_ID &&
+        process.env.S3_SECRET_ACCESS_KEY &&
+        process.env.S3_BUCKET_NAME
+      );
+
+    if (shouldInitStorage) {
       initS3();
     }
     
@@ -121,7 +209,7 @@ const initInfrastructure = async () => {
 // Authentication endpoints
 app.post("/api/auth/register", async (req, res) => {
   try {
-    const result = registerUser(req.body);
+    const result = await registerUser(req.body);
     if (result.error) {
       return res.status(400).json({ error: result.error });
     }
@@ -146,7 +234,7 @@ app.post("/api/auth/register", async (req, res) => {
 
 app.post("/api/auth/login", async (req, res) => {
   try {
-    const result = loginUser(req.body);
+    const result = await loginUser(req.body);
     if (result.error) {
       return res.status(400).json({ error: result.error });
     }
@@ -171,21 +259,11 @@ app.post("/api/auth/login", async (req, res) => {
 // Room management endpoints
 app.post("/api/rooms/create", async (req, res) => {
   try {
-    // Use legacy function for validation then save to DB
-    const result = createRoomLegacy(req.body);
+    const result = await createRoom(req.body);
     if (result.error) {
       return res.status(400).json({ error: result.error });
     }
-    
-    // Save to database
-    await Room.create({
-      name: result.room.name,
-      description: result.room.description,
-      creator: result.room.creator,
-      isPrivate: result.room.isPrivate,
-      password: result.room.password
-    });
-    
+     
     // Invalidate cache
     await cacheManager.delete('rooms:list');
     
@@ -202,9 +280,7 @@ app.get("/api/rooms", async (req, res) => {
     let rooms = await cacheManager.get('rooms:list');
     
     if (!rooms) {
-      // Get from database
-      const dbRooms = await Room.findAll();
-      rooms = dbRooms.map(({ password, ...room }) => room);
+      rooms = await getRoomList();
       
       // Cache for 5 minutes
       await cacheManager.set('rooms:list', rooms, 300);
@@ -219,7 +295,7 @@ app.get("/api/rooms", async (req, res) => {
 
 app.post("/api/rooms/join", async (req, res) => {
   try {
-    const result = joinRoomLegacy(req.body);
+    const result = await joinRoom(req.body);
     if (result.error) {
       return res.status(400).json({ error: result.error });
     }
@@ -241,7 +317,7 @@ app.get("/api/rooms/:roomName/messages", async (req, res) => {
     
     if (!messages) {
       // Get from database
-      messages = await Message.findByRoom(roomName.toLowerCase(), limit);
+      messages = (await Message.findByRoom(roomName.toLowerCase(), limit)).map(serializeMessage);
       
       // Cache for 1 minute
       await cacheManager.set(cacheKey, messages, 60);
