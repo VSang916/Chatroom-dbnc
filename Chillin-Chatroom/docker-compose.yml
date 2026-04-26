@@ -5,6 +5,7 @@ services:
   postgres:
     image: postgres:15-alpine
     container_name: chillin-postgres
+    command: ["postgres", "-c", "wal_level=logical"]
     environment:
       POSTGRES_DB: chillin_chatroom
       POSTGRES_USER: postgres
@@ -106,6 +107,8 @@ services:
         condition: service_healthy
       minio:
         condition: service_healthy
+      kafka:                   
+        condition: service_started
     networks:
       - chatroom-network
     restart: unless-stopped
@@ -140,6 +143,8 @@ services:
         condition: service_healthy
       minio:
         condition: service_healthy
+      kafka:                   
+        condition: service_started
     networks:
       - chatroom-network
     restart: unless-stopped
@@ -158,6 +163,59 @@ services:
     networks:
       - chatroom-network
     restart: unless-stopped
+
+  zookeeper:
+    image: quay.io/debezium/zookeeper:2.4
+    container_name: chillin-zookeeper
+    ports:
+      - "2181:2181"
+    networks:
+      - chatroom-network
+
+  kafka:
+    image: quay.io/debezium/kafka:2.4
+    container_name: chillin-kafka
+    ports:
+      - "9092:9092"
+    environment:
+      - ZOOKEEPER_CONNECT=zookeeper:2181
+    depends_on:
+      - zookeeper
+    networks:
+      - chatroom-network
+
+  debezium:
+    image: quay.io/debezium/connect:2.4
+    container_name: chillin-debezium
+    ports:
+      - "8083:8083"
+    environment:
+      - BOOTSTRAP_SERVERS=kafka:9092
+      - GROUP_ID=1
+      - CONFIG_STORAGE_TOPIC=my_connect_configs
+      - OFFSET_STORAGE_TOPIC=my_connect_offsets
+      - STATUS_STORAGE_TOPIC=my_connect_statuses
+    depends_on:
+      - kafka
+      - postgres
+    networks:
+      - chatroom-network
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: chat_kafka_ui
+    depends_on:
+      - kafka
+      - debezium
+    ports:
+      - "8080:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+      KAFKA_CLUSTERS_0_KAFKACONNECT_0_NAME: debezium
+      KAFKA_CLUSTERS_0_KAFKACONNECT_0_ADDRESS: http://debezium:8083
+    networks:
+      - chatroom-network
 
 volumes:
   postgres_data:

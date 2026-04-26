@@ -7,6 +7,7 @@ const cors = require("cors");
 const fs = require("fs/promises");
 const path = require("path");
 const crypto = require("crypto");
+const { startKafkaConsumer } = require('./kafka/consumer');
 
 // Database imports
 const { initDatabase } = require("./database/connection");
@@ -139,6 +140,8 @@ const io = socketio(server, {
   transports: ['websocket', 'polling'],
   allowEIO3: true
 });
+
+startKafkaConsumer(io).catch(console.error);
 
 // Initialize infrastructure
 const initInfrastructure = async () => {

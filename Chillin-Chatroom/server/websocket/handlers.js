@@ -207,6 +207,96 @@ const handleRoomLeave = async (socket, io, payload) => {
 /**
  * Handle message:send event
  */
+// const handleMessageSend = async (socket, io, payload) => {
+//   try {
+//     const { tempId, roomId, content, replyToId, attachments } = payload;
+//     const userId = socket.userId;
+
+//     if (!roomId || !content) {
+//       return socket.emit('message:error', {
+//         code: 'INVALID_MESSAGE',
+//         message: 'Room ID and content are required',
+//         tempId
+//       });
+//     }
+
+//     const roomName = roomId.trim().toLowerCase();
+
+//     // Verify user is in room
+//     const isInRoom = await presenceManager.isUserInRoom(roomName, userId);
+//     if (!isInRoom) {
+//       return socket.emit('message:error', {
+//         code: 'NOT_IN_ROOM',
+//         message: 'You are not a member of this room',
+//         tempId
+//       });
+//     }
+
+//     // Save message to database
+//     const savedMessage = await Message.create({
+//       roomName,
+//       username: userId,
+//       text: content.trim()
+//     });
+
+//     // Get sender info
+//     const sender = await User.findByUsername(userId);
+
+//     // Prepare message data
+//     const messageData = {
+//       id: savedMessage.id,
+//       roomId: roomName,
+//       user: userId,
+//       text: savedMessage.text,
+//       timestamp: savedMessage.timestamp,
+//       replyToId: replyToId || null,
+//       attachments: attachments || [],
+//       isEdited: false
+//     };
+
+//     // Send confirmation to sender
+//     socket.emit('message:confirmed', {
+//       tempId,
+//       message: messageData
+//     });
+
+//     // Broadcast to other room members
+//     socket.to(roomName).emit('message:new', {
+//       message: messageData,
+//       sender: {
+//         id: userId,
+//         username: userId,
+//         avatar: sender?.avatar
+//       }
+//     });
+
+//     // Publish message via pub/sub for scalability
+//     await pubsubManager.publishToRoom(roomName, messageData);
+
+//     // Queue message for offline members
+//     const members = await presenceManager.getRoomMembers(roomName);
+//     for (const member of members) {
+//       const memberPresence = await presenceManager.getUserPresence(member);
+//       if (!memberPresence || memberPresence.status !== 'online') {
+//         await messageQueue.enqueueMessage(member, messageData);
+//       }
+//     }
+
+//     // Invalidate message cache
+//     await cacheManager.deletePattern(`messages:${roomName}:*`);
+
+//     console.log(`Message sent in room ${roomName} by ${userId}`);
+//   } catch (error) {
+//     console.error('Error in handleMessageSend:', error);
+//     socket.emit('message:error', {
+//       code: 'SEND_FAILED',
+//       message: 'Failed to send message',
+//       details: error.message,
+//       tempId: payload.tempId
+//     });
+//   }
+// };
+
 const handleMessageSend = async (socket, io, payload) => {
   try {
     const { tempId, roomId, content, replyToId, attachments } = payload;
@@ -232,14 +322,15 @@ const handleMessageSend = async (socket, io, payload) => {
       });
     }
 
-    // Save message to database
+    // 1. CHỈ GHI VÀO DATABASE
+    // Khi lệnh create này thành công, Postgres sẽ tự động sinh log cho Debezium đọc
     const savedMessage = await Message.create({
       roomName,
       username: userId,
       text: content.trim()
     });
 
-    // Get sender info
+    // Get sender info (Optional: có thể không cần thiết ở đây nữa tùy luồng Kafka của bạn)
     const sender = await User.findByUsername(userId);
 
     // Prepare message data
@@ -254,38 +345,16 @@ const handleMessageSend = async (socket, io, payload) => {
       isEdited: false
     };
 
-    // Send confirmation to sender
+    // 2. GỬI XÁC NHẬN CHO NGƯỜI GỬI (ĐỂ TẮT HIỆU ỨNG LOADING TRÊN UI)
     socket.emit('message:confirmed', {
       tempId,
       message: messageData
     });
 
-    // Broadcast to other room members
-    socket.to(roomName).emit('message:new', {
-      message: messageData,
-      sender: {
-        id: userId,
-        username: userId,
-        avatar: sender?.avatar
-      }
-    });
-
-    // Publish message via pub/sub for scalability
-    await pubsubManager.publishToRoom(roomName, messageData);
-
-    // Queue message for offline members
-    const members = await presenceManager.getRoomMembers(roomName);
-    for (const member of members) {
-      const memberPresence = await presenceManager.getUserPresence(member);
-      if (!memberPresence || memberPresence.status !== 'online') {
-        await messageQueue.enqueueMessage(member, messageData);
-      }
-    }
-
     // Invalidate message cache
     await cacheManager.deletePattern(`messages:${roomName}:*`);
 
-    console.log(`Message sent in room ${roomName} by ${userId}`);
+    console.log(`Message saved in DB for room ${roomName} by ${userId}. Awaiting CDC broadcast.`);
   } catch (error) {
     console.error('Error in handleMessageSend:', error);
     socket.emit('message:error', {
